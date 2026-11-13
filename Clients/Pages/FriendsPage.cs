@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Cysharp.Threading.Tasks;
+using Nox.CCK.Mods.Events;
+using Nox.CCK.Utils;
 using Nox.Social.Clients.Components;
 using Nox.UI;
 using Nox.Users;
@@ -40,7 +42,7 @@ namespace Nox.Social.Clients.Pages {
 
 		public static IPage Create(IMenu menu, object[] context)
 			=> new FriendsPage {
-				_menuId  = menu.Id,
+				_menuId = menu.Id,
 				_context = context
 			};
 
@@ -54,7 +56,74 @@ namespace Nox.Social.Clients.Pages {
 			if (_content)
 				return _content;
 			(_content, _component) = FriendsComponent.Create(this, parent);
+			Listen();
 			return _content;
+		}
+
+		private EventSubscription _changed;
+		private EventSubscription _relation;
+		private bool _refreshQueued;
+
+		private void Listen() {
+			if (_changed != null)
+				return;
+
+			var events = Client.API?.EventAPI;
+
+			if (events == null)
+				return;
+
+			_changed = events.Subscribe("user_changed", OnUserChanged);
+			_relation = events.Subscribe("user_relation_changed", OnRelationChanged);
+		}
+
+		private void OnUserChanged(EventData context) {
+			if (!context.TryGet(0, out IUser user) || user == null)
+				return;
+
+			if (!ApplyUser(user))
+				return;
+
+			_component?.RefreshUser(user);
+		}
+
+		private void OnRelationChanged(EventData context) {
+			if (!context.TryGet(0, out Identifier _))
+				return;
+
+			QueueRefresh();
+		}
+
+		private void QueueRefresh() {
+			if (_refreshQueued || !_loaded)
+				return;
+
+			_refreshQueued = true;
+			QueueRefreshAsync().Forget();
+		}
+
+		private async UniTaskVoid QueueRefreshAsync() {
+			await UniTask.Delay(300, ignoreTimeScale: true);
+
+			_refreshQueued = false;
+
+			if (_component != null)
+				Refresh().Forget();
+		}
+
+		internal bool ApplyUser(IUser user) {
+			var changed = false;
+
+			foreach (var group in Groups)
+				for (var i = 0; i < group.Elements.Length; i++) {
+					if (group.Elements[i] == null || !group.Elements[i].Identifier.Equals(user.Identifier))
+						continue;
+
+					group.Elements[i] = user;
+					changed = true;
+				}
+
+			return changed;
 		}
 
 		// The content is created (and shows a loading placeholder) right before OnOpen,
@@ -73,9 +142,19 @@ namespace Nox.Social.Clients.Pages {
 			=> Refresh().Forget();
 
 		public void OnRemove() {
+			var events = Client.API?.EventAPI;
+
+			if (events != null) {
+				if (_changed != null) events.Unsubscribe(_changed);
+				if (_relation != null) events.Unsubscribe(_relation);
+			}
+
+			_changed = null;
+			_relation = null;
+			_refreshQueued = false;
 			_component = null;
-			_content   = null;
-			_loaded    = false;
+			_content = null;
+			_loaded = false;
 			_isLoading = false;
 		}
 
@@ -104,7 +183,7 @@ namespace Nox.Social.Clients.Pages {
 			if (_isLoading)
 				return;
 			_isLoading = true;
-			HasError   = false;
+			HasError = false;
 
 			// Show the loading indicator only on the first load to avoid flickering.
 			if (!_loaded)
@@ -113,8 +192,8 @@ namespace Nox.Social.Clients.Pages {
 			try {
 				// Favorites and friends are independent: fetch them concurrently.
 				var favoritesTask = Client.UserAPI.GetFavorites();
-				var users         = await FetchAllFriends();
-				var table         = await favoritesTask;
+				var users = await FetchAllFriends();
+				var table = await favoritesTask;
 
 				var groups = new List<Group>();
 

@@ -6,6 +6,7 @@ using Cysharp.Threading.Tasks;
 using Nox.CCK.Language;
 using Nox.CCK.Utils;
 using Nox.Social.Clients.Pages;
+using Nox.Users;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -85,6 +86,20 @@ namespace Nox.Social.Clients.Components {
 		}
 		private void OnRefreshClicked()
 			=> Page.OnRefresh();
+
+		internal void RefreshUser(IUser user) {
+			if (user == null)
+				return;
+
+			foreach (var group in _groups) {
+				var element = group.Elements.FirstOrDefault(e => e.Identifier.Equals(user.Identifier));
+
+				if (element == null)
+					continue;
+
+				element.UpdateContent(user).Forget();
+			}
+		}
 
 		private void OnRequestClicked() {
 			throw new System.NotImplementedException();
