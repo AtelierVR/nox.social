@@ -28,6 +28,8 @@ namespace Nox.Social.Clients.Pages {
 		public class Group {
 			public string Key;
 			public string Title;
+			public string TitleKey;
+			public string[] TitleArgs;
 			public IUser[] Elements;
 		}
 
@@ -91,6 +93,7 @@ namespace Nox.Social.Clients.Pages {
 			if (!context.TryGet(0, out Identifier _))
 				return;
 
+			FriendsCache.Invalidate();
 			QueueRefresh();
 		}
 
@@ -139,7 +142,7 @@ namespace Nox.Social.Clients.Pages {
 		}
 
 		public void OnRefresh()
-			=> Refresh().Forget();
+			=> Refresh(true).Forget();
 
 		public void OnRemove() {
 			var events = Client.API?.EventAPI;
@@ -158,28 +161,7 @@ namespace Nox.Social.Clients.Pages {
 			_isLoading = false;
 		}
 
-		/// <summary>Fetches every page of the friends list (relations resolved to users).</summary>
-		private async UniTask<List<IUser>> FetchAllFriends() {
-			var users = new List<IUser>();
-
-			var search = await Client.UserAPI.FetchFriends();
-			if (search?.Items != null)
-				users.AddRange(search.Items.Where(u => u != null));
-
-			while (search != null && search.HasNext()) {
-				search = await search.Next();
-				if (search == null) {
-					Logger.LogWarning("Failed to fetch more friends", tag: nameof(FriendsPage));
-					break;
-				}
-				if (search.Items != null)
-					users.AddRange(search.Items.Where(u => u != null));
-			}
-
-			return users;
-		}
-
-		private async UniTask Refresh() {
+		private async UniTask Refresh(bool force = false) {
 			if (_isLoading)
 				return;
 			_isLoading = true;
@@ -190,40 +172,20 @@ namespace Nox.Social.Clients.Pages {
 				_component?.SetStatus("friends.loading");
 
 			try {
-				// Favorites and friends are independent: fetch them concurrently.
-				var favoritesTask = Client.UserAPI.GetFavorites();
-				var users = await FetchAllFriends();
-				var table = await favoritesTask;
-
-				var groups = new List<Group>();
-
-				if (table != null)
-					groups.Add(
-						new Group {
-							Key = table.Key,
-							Title = table.Label,
-							Elements = users
-								.Where(u => table.Values.Contains(u.Identifier))
-								.ToArray()
-						}
-					);
-
-				// Users that are friends but not in favorites
-				groups.Add(
-					new Group {
-						Key = "all",
-						Title = null,
-						Elements = users
-							.Where(u => !groups.Any(g => g.Elements.Any(e => e.Identifier.Equals(u.Identifier))))
-							.ToArray()
+				var snapshot = await FriendsCache.Get(
+					force,
+					onProgress: partial => {
+						Apply(partial);
+						Render().Forget();
 					}
 				);
 
-				// Remove empty groups
-				Groups = groups
-					.Where(g => g.Elements.Length > 0)
-					.ToArray();
-				_loaded = true;
+				if (snapshot == null) {
+					HasError = true;
+					return;
+				}
+
+				Apply(snapshot);
 			} catch (Exception e) {
 				Logger.LogError(e);
 				HasError = true;
@@ -231,6 +193,63 @@ namespace Nox.Social.Clients.Pages {
 				_isLoading = false;
 			}
 
+			await Render();
+		}
+
+		private void Apply(FriendsSnapshot snapshot) {
+			var users  = snapshot?.Users ?? Array.Empty<IUser>();
+			var tables = snapshot?.Groups ?? Array.Empty<IFavorites>();
+			var groups = new List<Group>();
+			var claimed = new HashSet<Identifier>();
+
+			foreach (var table in tables) {
+				if (table?.Values == null)
+					continue;
+
+				var elements = users
+					.Where(u => table.Values.Contains(u.Identifier))
+					.ToArray();
+
+				if (elements.Length == 0)
+					continue;
+
+				foreach (var element in elements)
+					claimed.Add(element.Identifier);
+
+				var group = new Group {
+					Key      = table.Key,
+					Title    = table.Label,
+					Elements = elements
+				};
+
+				if (string.IsNullOrEmpty(group.Title)) {
+					var key    = table.Key;
+					var number = string.IsNullOrEmpty(key) ? null : key[(key.LastIndexOf('.') + 1)..];
+
+					if (number == "0") {
+						group.TitleKey = "friends.group.favorites";
+					} else {
+						group.TitleKey = "friends.group.favorite";
+						group.TitleArgs = new[] { number };
+					}
+				}
+
+				groups.Add(group);
+			}
+
+			// Users that are friends but not in favorites
+			var others = users
+				.Where(u => !claimed.Contains(u.Identifier))
+				.ToArray();
+
+			if (others.Length > 0)
+				groups.Add(new Group { Key = "all", Title = null, TitleKey = "friends.others", Elements = others });
+
+			Groups  = groups.ToArray();
+			_loaded = true;
+		}
+
+		private async UniTask Render() {
 			if (_component == null)
 				return;
 

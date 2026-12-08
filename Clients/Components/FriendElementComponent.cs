@@ -1,4 +1,4 @@
-﻿using Cysharp.Threading.Tasks;
+using Cysharp.Threading.Tasks;
 using Nox.CCK.Language;
 using Nox.CCK.Network;
 using Nox.CCK.Utils;
@@ -16,6 +16,11 @@ namespace Nox.Social.Clients.Components
 			=> Client.GetAssetAsync<GameObject>("ui:prefabs/grid_item.prefab");
 
 		public Identifier Identifier = Identifier.Invalid;
+
+		/// <summary>
+		/// Menu the user page is opened in. When zero the component asks the parent friends page.
+		/// </summary>
+		public int MenuId;
 
 		/// <summary>
 		/// Full user backing this element. When available it is forwarded to the user page
@@ -78,13 +83,13 @@ namespace Nox.Social.Clients.Components
 		private void OnClicked()
 		{
 			var page   = GetComponentInParent<FriendsComponent>()?.Page;
-			var menuId = page?.GetMenu()?.Id ?? 0;
+			var menuId = MenuId > 0 ? MenuId : page?.GetMenu()?.Id ?? 0;
 			// Pass the whole user when we have it (like nox.search does): the user page then
 			// displays it directly instead of fetching a possibly invalid identifier.
 			if (User != null)
-				Client.UiAPI?.SendGoto(menuId, "users", "user", User);
+				Client.UiAPI?.Navigate(menuId, "users", ("user", User));
 			else
-				Client.UiAPI?.SendGoto(menuId, "users", "identifier", Identifier);
+				Client.UiAPI?.Navigate(menuId, "users", ("identifier", Identifier));
 		}
 
 		public UniTask UpdateContent(IUser user)

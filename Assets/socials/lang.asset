@@ -19,25 +19,77 @@ MonoBehaviour:
       value: "Friends"
     - key: friends.all
       value: "All friends"
+    - key: friends.others
+      value: "Others"
     - key: friends.group
       value: "{0}"
+    - key: friends.group.favorites
+      value: "Favorites"
+    - key: friends.group.favorite
+      value: "Favorites {0}"
     - key: friends.loading
       value: "Loading friends..."
     - key: friends.empty
       value: "No friends yet."
     - key: friends.error
       value: "Failed to load friends."
+    - key: friends.disconnected
+      value: "Not connected"
+    - key: friends.login
+      value: "Sign in"
+    - key: friends.filter.all
+      value: "All"
+    - key: friends.filter.title
+      value: "Friend filters"
+    - key: friends.filter.group
+      value: "Group"
+    - key: friends.filter.group_value
+      value: "Group: {0}"
+    - key: friends.filter.online
+      value: "Online only"
+    - key: friends.filter.favorites
+      value: "Favorites only"
+    - key: friends.filter.sort_name
+      value: "Sort by name"
+    - key: friends.filter.empty
+      value: "No friend matches these filters."
   - IETF: fr-FR
     entries:
     - key: friends.title
       value: "Amis"
     - key: friends.all
       value: "Tous les amis"
+    - key: friends.others
+      value: "Autres"
     - key: friends.group
       value: "{0}"
+    - key: friends.group.favorites
+      value: "Favoris"
+    - key: friends.group.favorite
+      value: "Favoris {0}"
     - key: friends.loading
       value: "Chargement des amis..."
     - key: friends.empty
       value: "Aucun ami pour le moment."
     - key: friends.error
       value: "Échec du chargement des amis."
+    - key: friends.disconnected
+      value: "Non connecté"
+    - key: friends.login
+      value: "Se connecter"
+    - key: friends.filter.all
+      value: "Tous"
+    - key: friends.filter.title
+      value: "Filtres des amis"
+    - key: friends.filter.group
+      value: "Groupe"
+    - key: friends.filter.group_value
+      value: "Groupe : {0}"
+    - key: friends.filter.online
+      value: "En ligne uniquement"
+    - key: friends.filter.favorites
+      value: "Favoris uniquement"
+    - key: friends.filter.sort_name
+      value: "Trier par nom"
+    - key: friends.filter.empty
+      value: "Aucun ami ne correspond à ces filtres."

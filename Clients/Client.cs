@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using Cysharp.Threading.Tasks;
 using Nox.CCK.Language;
 using Nox.CCK.Mods.Cores;
@@ -38,8 +39,8 @@ namespace Nox.Social.Clients {
 		public static T GetAsset<T>(string path) where T : UnityEngine.Object
 			=> API?.AssetAPI?.GetAsset<T>(path);
 
-		public static UniTask<T> GetAssetAsync<T>(string path) where T : UnityEngine.Object
-			=> API?.AssetAPI?.GetAssetAsync<T>(path) ?? UniTask.FromResult<T>(null);
+		public static UniTask<T> GetAssetAsync<T>(string path, CancellationToken cancellationToken = default) where T : UnityEngine.Object
+			=> API?.AssetAPI?.GetAssetAsync<T>(path, cancellationToken) ?? UniTask.FromResult<T>(null);
 
 		private EventSubscription[] _events = Array.Empty<EventSubscription>();
 		private LanguagePack       _language;
@@ -49,9 +50,7 @@ namespace Nox.Social.Clients {
 			API      = api;
 			_language = api.AssetAPI.GetAsset<LanguagePack>("lang.asset");
 			LanguageManager.AddPack(_language);
-			_events = new[] {
-				API.EventAPI.Subscribe("menu_goto", OnGoto)
-			};
+			_events = System.Array.Empty<EventSubscription>();
 		}
 
 		public void OnDisposeClient() {
@@ -64,22 +63,5 @@ namespace Nox.Social.Clients {
 			Instance  = null;
 		}
 
-		private static void OnGoto(EventData context) {
-			if (!context.TryGet(0, out int menuId))
-				return;
-			if (!context.TryGet(1, out string pageKey))
-				return;
-
-			var menu = UiAPI?.Get<IMenu>(menuId);
-			if (menu == null)
-				return;
-
-			IPage page = null;
-			if (pageKey == FriendsPage.GetStaticKey())
-				page = FriendsPage.Create(menu, context.Data[2..]);
-
-			if (page != null)
-				API.EventAPI.Emit("menu_display", menuId, page);
-		}
 	}
 }

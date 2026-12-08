@@ -27,6 +27,8 @@ namespace Nox.Social.Clients.Components {
 		public void UpdateHeader(FriendsPage.Group group) {
 			if (!string.IsNullOrEmpty(group.Title))
 				Text.UpdateText("value", new[] { group.Title });
+			else if (!string.IsNullOrEmpty(group.TitleKey))
+				Text.UpdateText(group.TitleKey, group.TitleArgs);
 			else if (group.Key == "all")
 				Text.UpdateText("friends.all");
 			else
@@ -61,7 +63,7 @@ namespace Nox.Social.Clients.Components {
 				UpdateLayout.UpdateImmediate(Content);
 			}
 		}
-		
+
 		public static async UniTask<FriendGroupComponent> Create(string groupKey, RectTransform parent, GameObject boxPrefab = null, GameObject gridPrefab = null) {
 				boxPrefab  ??= await BoxPrefab;
 				gridPrefab ??= await GridPrefab;
