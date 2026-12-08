@@ -46,6 +46,12 @@
       "type": "recommends",
       "version": ">=1.0.0",
       "register": "git+https://github.com/AtelierVR/nox.table.git"
+    },
+    {
+      "id": "players",
+      "type": "recommends",
+      "version": ">=1.0.0",
+      "register": "git+https://github.com/AtelierVR/nox.players.git"
     }
   ],
   "constraints": [
@@ -56,6 +62,10 @@
     {
       "type": "after",
       "id": "ui"
+    },
+    {
+      "type": "after",
+      "id": "players"
     }
   ],
   "entrypoints": {
